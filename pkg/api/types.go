@@ -18,6 +18,9 @@ type ImageTag struct {
 }
 
 func (i *ImageTag) MatchesSHA(sha string) bool {
+	if i == nil {
+		return false
+	}
 	if sha == i.SHA {
 		return true
 	}
@@ -27,6 +30,25 @@ func (i *ImageTag) MatchesSHA(sha string) bool {
 		}
 	}
 	return false
+}
+
+// Clone returns a deep copy of the image tag. Callers that may mutate the
+// returned tag (for example to annotate a comparison result with an updated
+// SHA) must work on a clone, so that the shared cached entries stay untouched.
+func (i *ImageTag) Clone() *ImageTag {
+	if i == nil {
+		return nil
+	}
+
+	clone := *i
+	if i.Children != nil {
+		clone.Children = make([]*ImageTag, len(i.Children))
+		for j, child := range i.Children {
+			clone.Children[j] = child.Clone()
+		}
+	}
+
+	return &clone
 }
 
 type Platform struct {

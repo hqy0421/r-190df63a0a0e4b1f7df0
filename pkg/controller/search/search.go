@@ -2,9 +2,10 @@ package search
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"hash/fnv"
 	"time"
 
 	"github.com/sirupsen/logrus"
@@ -67,7 +68,10 @@ func (s *Search) LatestImage(ctx context.Context, imageURL string, opts *api.Opt
 		return nil, err
 	}
 
-	return lastestImage.(*api.ImageTag), nil
+	// The cached tag is shared by every caller with the same image and
+	// options, so hand each caller its own copy. Comparisons annotate the tag
+	// (e.g. with an updated SHA) and must not leak into other results.
+	return lastestImage.(*api.ImageTag).Clone(), nil
 }
 
 func (s *Search) ResolveSHAToTag(ctx context.Context, imageURL string, imageSHA string) (string, error) {
@@ -84,16 +88,18 @@ func (s *Search) CurrentImage(ctx context.Context, imageURL, imageSHA, imageTag 
 }
 
 // calculateHashIndex returns a hash index given an imageURL and options.
+// The digest covers both the image URL and the marshalled options, so that
+// different effective comparison configurations never share a cache entry.
 func calculateHashIndex(imageURL string, opts *api.Options) (string, error) {
 	optsJSON, err := json.Marshal(opts)
 	if err != nil {
 		return "", fmt.Errorf("failed to marshal options: %s", err)
 	}
 
-	hash := fnv.New32()
+	hash := sha256.New()
 	if _, err := hash.Write(append(optsJSON, []byte(imageURL)...)); err != nil {
 		return "", fmt.Errorf("failed to calculate search hash: %s", err)
 	}
 
-	return fmt.Sprintf("%d", hash.Sum32()), nil
+	return hex.EncodeToString(hash.Sum(nil)), nil
 }

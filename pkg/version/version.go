@@ -73,7 +73,9 @@ func (v *Version) LatestTagFromImage(ctx context.Context, imageURL string, opts 
 		}
 	}
 
-	return tag, err
+	// Return a copy so that callers can safely annotate the result without
+	// modifying the shared cached tags.
+	return tag.Clone(), err
 }
 
 // ResolveSHAToTag Resolve a SHA to a tag if possible
@@ -124,15 +126,15 @@ func (v *Version) CurrentImage(ctx context.Context, imageURL, imageSHA, imageTag
 	var tagMatch *api.ImageTag
 	for i := range tags {
 		if tags[i].SHA == imageSHA {
-			return &tags[i], nil
+			return tags[i].Clone(), nil
 		}
 		for _, child := range tags[i].Children {
 			if child.SHA == imageSHA {
-				return child, nil
+				return child.Clone(), nil
 			}
 		}
 		if tagMatch == nil && imageTag != "" && tags[i].Tag == imageTag {
-			tagMatch = &tags[i]
+			tagMatch = tags[i].Clone()
 		}
 	}
 	return tagMatch, nil // nil == not found upstream (unavailable)
